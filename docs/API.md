@@ -1,40 +1,77 @@
-# API quick reference
+# VaaniFlow AI — REST API Reference
 
-All request and response bodies use JSON. FastAPI validates incoming request schemas. See `/docs` for the generated OpenAPI reference.
+Base URL (local): `http://127.0.0.1:8000`
+Interactive OpenAPI / Swagger UI: `http://127.0.0.1:8000/docs`
 
-## Prepare an order
+---
 
-`POST /api/orders/draft`
+## System & Dashboard
 
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/health` | Returns `status`, `gemini_configured`, `adk_agent`, `gemini_model`, `gemini_live_model` |
+| `GET` | `/api/dashboard` | Returns total confirmed sales, order counts, outstanding credit, inventory counts, alert count |
+| `GET` | `/api/alerts` | Returns active low-stock and ≥80% credit-utilization alerts |
+
+---
+
+## Products & Inventory
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/products` | List all products ordered by name |
+| `POST` | `/api/products` | Create a new product (`name`, `unit`, `price`, `stock`, `low_stock_threshold`) |
+| `PATCH` | `/api/products/{product_id}` | Update `stock`, `price`, or `low_stock_threshold` |
+
+---
+
+## Customers & Payments
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/customers` | List all customers with `credit_limit` and `outstanding` |
+| `POST` | `/api/customers` | Register a new customer (`name`, `phone`, `credit_limit`) |
+| `GET` | `/api/payments` | List recent payment records |
+| `POST` | `/api/payments` | Record a payment (`customer_id`, `amount`, `method`: `cash`/`upi`/`bank`, `note`) and reduce `outstanding` |
+
+---
+
+## Orders (Two-Step Draft & Confirm)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/orders` | List recent 100 orders joined with customer and product names |
+| `POST` | `/api/orders/draft` | Validate stock, credit, and `idempotency_key`; create a `pending` order |
+| `POST` | `/api/orders/{order_id}/confirm` | Atomically re-validate and confirm order, deduct stock, update credit |
+| `POST` | `/api/orders/{order_id}/cancel` | Cancel a `pending` order without modifying stock or credit |
+
+### Example: Draft an Order
 ```json
+POST /api/orders/draft
 {
   "customer_id": "CUST001",
   "product_id": "RICE25",
   "quantity": 2,
-  "payment_mode": "credit",
+  "payment_mode": "cash",
   "idempotency_key": "demo-order-0001"
 }
 ```
 
-This creates a pending order only after checking product availability and (for credit) remaining customer credit. It does not deduct stock.
+---
 
-## Confirm an order
+## Voice & Google ADK Multi-Agent
 
-`POST /api/orders/{order_id}/confirm`
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/agent/chat` | Run `vaaniflow_orchestrator` (`message`, `language`, `session_id`); returns `reply`, `sub_agent`, `tool_calls`, `pending_order`, `pending_payment`, `suggested_replies` |
+| `POST` | `/api/voice/interpret` | Structured Gemini intent extraction (`transcript`, `language`) |
 
-No request body is required. The backend rechecks stock and credit inside a transaction, then updates stock, order status, and credit balance as applicable. Repeating confirmation is safe and returns `already_confirmed`.
-
-## Record a payment
-
-`POST /api/payments`
-
+### Example: Multi-Agent Chat
 ```json
+POST /api/agent/chat
 {
-  "customer_id": "CUST001",
-  "amount": 250,
-  "method": "cash",
-  "note": "Sample payment"
+  "message": "రమేష్ కి 2 రైస్ బ్యాగ్స్ ఆర్డర్ చెయ్యి",
+  "language": "te-IN",
+  "session_id": "vf-demo-1"
 }
 ```
-
-This records a bookkeeping entry and reduces outstanding balance up to zero. It does not verify an external payment transaction.

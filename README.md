@@ -2,122 +2,161 @@
 
 **Your business. Your language. Your voice.**
 
-VaaniFlow AI is a voice-first operations assistant concept for neighborhood retailers. This hackathon MVP demonstrates how a kirana shop can prepare and confirm orders, check inventory, manage customer credit balances, and record payments through a simple dashboard.
+VaaniFlow AI is a multilingual, voice-first operations assistant for neighborhood kirana stores. Shopkeepers can speak or type commands in **Telugu (తెలుగు)**, **Hindi (हिन्दी)**, or **English** to create orders, check inventory, manage customer credit balances, record payments, and monitor automated low-stock/credit alerts—with human confirmation required before any stock or balance is modified.
 
-> **Prototype scope:** The included voice feature uses browser speech recognition where supported (typically Chrome/Edge). It is not a Gemini Live API connection. Payment entries are bookkeeping records only; this demo does not connect to UPI, banks, or payment gateways. The app uses sample data and is not production-ready.
+## Key Capabilities
 
-## What works in this MVP
+* **Multi-Agent Google ADK Orchestrator (`vaaniflow_orchestrator`):** Routes natural-language and voice commands to specialized ADK sub-agents (`order_agent`, `inventory_agent`, `payment_agent`) with multi-turn clarification when details (customer, product, quantity, payment method) are missing or ambiguous.
+* **Multilingual Voice & Localized Chat (`te-IN`, `hi-IN`, `en-IN`):** Browser Web Speech API (`SpeechRecognition` + `speechSynthesis` TTS) with live interim transcripts, Telugu/Hindi/English UI localization, and phonetic/script normalization.
+* **Human-in-the-Loop Confirmation:** Pending orders and pending payments are staged for shopkeeper review (`Confirm` / `Cancel`) before deducting stock or updating customer balances.
+* **Smart Inventory & Automated Alerts:** Tracks stock levels, low-stock thresholds, quick restocking (`+5`/`+10`), and ≥80% customer credit-limit utilization alerts.
+* **WebMCP Browser Tools:** Registers 6 store tools (`vaaniflow_ask_agent`, `vaaniflow_list_products`, `vaaniflow_list_customers`, `vaaniflow_list_orders`, `vaaniflow_list_payments`, `vaaniflow_get_alerts`) via `navigator.modelContext.registerTool`.
+* **Graceful Offline/Quota Fallback:** If `GOOGLE_API_KEY` is missing or returns `402`/`429`, the backend automatically switches to its stateful multi-turn slot engine so every workflow remains operational.
 
-- Responsive dashboard with store metrics and inventory overview.
-- Customer and product selection backed by SQLite.
-- Order draft and explicit confirmation workflow.
-- Stock validation before confirmation and stock deduction after confirmation.
-- Customer credit-limit validation for credit orders.
-- Duplicate-request protection using an idempotency key.
-- Payment recording that reduces the selected customer's outstanding balance.
-- Browser voice-to-text input in Telugu, Hindi, or English (browser support and recognition quality vary). Recognised details are placed into the order form for the shopkeeper to review.
-- FastAPI API documentation at `/docs`.
+---
 
 ## Architecture
 
 ```text
-Browser dashboard (HTML / CSS / JavaScript)
-              |
-              | HTTP / JSON
-              v
-       FastAPI application
-              |
-       Business service layer
-              |
-          SQLite DB
+React + TypeScript SPA (frontend/src) + WebMCP Tools
+              │
+              │ HTTP / JSON (/api/*)
+              ▼
+       FastAPI Server (backend/vaaniflow/main.py)
+        ├── Google ADK Multi-Agent Runner (adk_service.py)
+        │     └── vaaniflow_orchestrator
+        │           ├── order_agent
+        │           ├── inventory_agent
+        │           └── payment_agent
+        ├── Gemini Structured Intent (gemini_service.py)
+        └── Business Service Layer (services.py)
+              │
+              ▼
+       SQLite Database (db.py · WAL mode)
 ```
 
-The frontend is served by FastAPI, so the app runs on a single port. No separate frontend development server is required for this MVP.
+For full system diagrams, ADK agent definitions, and data flows, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Run locally
+---
 
-Requirements: Python 3.11 or newer.
+## Quick Start (Local Setup)
 
-### Windows PowerShell
+### Prerequisites
+* **Python 3.11+**
+* **Node.js 20+** and **npm**
+* Chrome or Microsoft Edge (recommended for browser Web Speech API voice input)
 
-```powershell
-cd vaaniflow_ai_source\backend
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m uvicorn vaaniflow.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-### Linux / macOS / GitHub Codespaces
-
+### 1. Clone the Repository
 ```bash
-cd vaaniflow_ai_source/backend
+git clone https://github.com/ArsheelPatel06/Vaani-Flow.git
+cd Vaani-Flow
+```
+
+### 2. Configure Environment Variables
+Copy the example environment file and add your Google AI Studio / Gemini API key:
+
+**Windows PowerShell:**
+```powershell
+Copy-Item backend\.env.example backend\.env
+```
+**macOS / Linux:**
+```bash
+cp backend/.env.example backend/.env
+```
+
+Edit `backend/.env`:
+```env
+GOOGLE_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-3-flash-preview
+GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview
+DATABASE_PATH=./vaaniflow.db
+```
+
+### 3. Build the React Frontend
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+### 4. Start the Backend Server (Single-Port Full Stack)
+
+**Windows PowerShell:**
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn vaaniflow.main:app --host 127.0.0.1 --port 8000
+```
+
+**macOS / Linux:**
+```bash
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m uvicorn vaaniflow.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn vaaniflow.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000`. In GitHub Codespaces, open the **Ports** tab, make port `8000` available, and open its forwarded URL. Codespaces forwarding is a development/demo URL, not permanent hosting.
+### 5. Access the Application
+* **VaaniFlow AI Dashboard:** `http://127.0.0.1:8000`
+* **Interactive API Docs (Swagger):** `http://127.0.0.1:8000/docs`
+* **Health Check:** `http://127.0.0.1:8000/api/health`
+
+*(Optional for frontend hot-reload during development: run `npm run dev` inside `frontend/` on `http://localhost:5173`, which proxies `/api` to port `8000`.)*
+
+---
 
 ## Run with Docker
-
-From the project root (the folder containing `Dockerfile` and `docker-compose.yml`):
 
 ```bash
 docker compose up --build
 ```
+Open `http://localhost:8000`. Stop with `Ctrl+C` or `docker compose down`. SQLite data persists in the `vaaniflow_data` volume.
 
-Open `http://localhost:8000`. Stop with `Ctrl+C`; use `docker compose down` to stop and remove the container. The named Docker volume keeps the SQLite database between container restarts.
+---
 
-## Demo walkthrough
-
-1. Open the dashboard and review the sample products and customers.
-2. Select Telugu, Hindi, or English and press **Start speaking** (Chrome/Edge recommended). Try: `Ramesh, 2 rice bags`.
-3. Check the recognised customer, product, and quantity. Correct anything that was not recognised.
-4. Press **Review order**. The backend checks stock and, for credit orders, available credit.
-5. Press **Confirm and save order**. Only then is stock reduced and (for credit orders) customer outstanding increased.
-6. Record a sample payment in the Customer Accounts section and observe the outstanding balance update.
-
-## API endpoints
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/api/health` | Health check |
-| GET | `/api/products` | List products and stock |
-| GET | `/api/customers` | List customer balances |
-| GET | `/api/orders` | List recent orders |
-| POST | `/api/orders/draft` | Validate and create a pending order |
-| POST | `/api/orders/{order_id}/confirm` | Confirm an order and update stock/credit |
-| POST | `/api/payments` | Record a payment and reduce outstanding |
-
-Interactive API docs: `http://127.0.0.1:8000/docs`.
-
-## Gemini integration path
-
-The current runnable MVP does not call Gemini. For a hackathon extension, connect a server-side Gemini model to convert multilingual speech/text into a structured order intent, then keep the same confirmation and business-validation flow. Keep API keys on the server in environment variables; never commit secrets. See `docs/GEMINI_LIVE_INTEGRATION.md` for the integration boundary and safe implementation checklist.
-
-## Project layout
+## Project Structure
 
 ```text
-vaaniflow_ai_source/
+Vaani-Flow/
 ├── backend/
-│   ├── vaaniflow/
-│   │   ├── agent/       # optional integration scaffold
-│   │   ├── db.py        # SQLite schema and sample data
-│   │   ├── main.py      # FastAPI routes and static hosting
-│   │   ├── schemas.py   # request validation
-│   │   └── services.py  # order, stock, credit and payment logic
-│   └── requirements.txt
+│   ├── .env.example
+│   ├── requirements.txt
+│   └── vaaniflow/
+│       ├── agent/
+│       │   └── agent.py          # Google ADK multi-agent hierarchy & FunctionTools
+│       ├── adk_service.py        # ADK Runner, session state, Telugu/Hindi/English fallback
+│       ├── db.py                 # SQLite schema & sample kirana seed data
+│       ├── gemini_service.py     # Structured Gemini intent parser
+│       ├── main.py               # FastAPI routes & React SPA static hosting
+│       ├── schemas.py            # Pydantic v2 request/response models
+│       └── services.py           # Transactional order, stock, credit, payment & alert logic
 ├── frontend/
-│   ├── app.js
-│   ├── index.html
-│   └── styles.css
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── src/
+│       ├── App.tsx               # Overview, Voice, Orders, Inventory, Customers & Payments
+│       ├── components/
+│       │   └── VoiceAssistant.tsx # Localized mobile-sized voice/chat UI + confirmations
+│       ├── api.ts                # Typed REST client
+│       ├── types.ts              # Shared TypeScript interfaces
+│       ├── webmcp.ts             # WebMCP browser tool registration
+│       └── index.css             # Responsive dashboard & mobile chat styles
 ├── docs/
-├── Dockerfile
-└── docker-compose.yml
+│   ├── ARCHITECTURE.md           # System, multi-agent & database architecture
+│   ├── API.md                    # Complete REST API reference
+│   └── GEMINI_LIVE_INTEGRATION.md # Gemini & Live API integration details
+├── Dockerfile                    # Multi-stage Node + Python production build
+├── docker-compose.yml
+└── README.md
 ```
 
-## Production-readiness gaps
+---
 
-Before using this with real shops: add authentication and role-based access, tenant isolation, audit logs, HTTPS, backups, database migrations, rate limiting, monitoring, stronger input validation, and real payment-provider verification. Replace SQLite with a managed database for multi-user deployment. Review privacy, consent, and retention for voice data.
+## Documentation
+* [System Architecture](docs/ARCHITECTURE.md)
+* [REST API Reference](docs/API.md)
+* [Gemini & Live API Integration](docs/GEMINI_LIVE_INTEGRATION.md)

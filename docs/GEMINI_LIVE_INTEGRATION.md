@@ -1,38 +1,25 @@
-# Gemini integration plan (not enabled in this MVP)
+# Gemini & Google ADK Integration
 
-The current application is runnable without a Google API key. Its optional voice input is browser speech recognition and must not be described as Gemini Live API.
+## Current Implementation
 
-## Proposed request flow
+VaaniFlow AI integrates Google's **Gemini API** and **Google Agent Development Kit (`google-adk`)** on the server side:
 
-1. Capture speech with an explicit microphone permission and clear recording indicator.
-2. Send audio or recognised text to a server-side Gemini integration.
-3. Ask the model to return a constrained structured intent, for example:
+1. **Multi-Agent Orchestrator (`backend/vaaniflow/agent/agent.py`):**
+   - `vaaniflow_orchestrator` routes Telugu, Hindi, and English requests to `order_agent`, `inventory_agent`, and `payment_agent`.
+   - Configured with `GEMINI_MODEL` (default: `gemini-3-flash-preview`) for turn-based ADK reasoning (`runner.run_async`).
+   - `GEMINI_LIVE_MODEL` (default: `gemini-3.1-flash-live-preview`) is configured for bidirectional Gemini Live API native audio-to-audio streaming.
+2. **Structured Intent Endpoint (`backend/vaaniflow/gemini_service.py`):**
+   - `POST /api/voice/interpret` uses `google.genai.Client` with `response_schema=GeminiOrderIntent` and resolves extracted names against SQLite records.
+3. **Graceful Fallback (`backend/vaaniflow/adk_service.py`):**
+   - If `GOOGLE_API_KEY` is missing or returns `402`/`429`, `run_adk_agent()` automatically falls back to a stateful multi-turn slot engine supporting Telugu, Hindi, and English transcripts.
 
-```json
-{
-  "intent": "create_order",
-  "customer_name": "Ramesh",
-  "product_name": "Rice bag",
-  "quantity": 2,
-  "payment_mode": "credit"
-}
-```
+## Security & Reliability Rules
 
-4. Validate the model output with a strict schema. Treat all model output as untrusted input.
-5. Resolve customer/product names against the shop's own records. Ask the shopkeeper to correct missing or ambiguous fields.
-6. Call the existing order-draft endpoint. The backend remains responsible for stock and credit validation.
-7. Read back the final order summary and require an explicit human confirmation before saving.
+* Keep `GOOGLE_API_KEY` strictly server-side in `backend/.env` (never expose it in `frontend/src` or commit it to git).
+* Agents only stage `pending` orders (`prepare_order_draft`) and `pending_confirmation` payments (`prepare_payment_confirmation`); database mutations only occur after explicit shopkeeper confirmation.
 
-## Security and reliability requirements
+## Next Step: Full Bidirectional Live Audio
 
-- Keep `GOOGLE_API_KEY` server-side in a secret manager or environment variable; never expose it to browser JavaScript or commit it.
-- Do not let the model directly execute SQL or update balances/stock.
-- Validate quantities, product/customer IDs, payment mode, and all model-generated fields server-side.
-- Do not claim an order is saved until the confirmation endpoint succeeds.
-- Provide a manual form fallback for noisy audio, accents, unsupported languages, and network failures.
-- Request microphone permission only after a user action; show recording state and stop controls.
-- Define consent, retention, and deletion rules before storing audio or transcripts.
-
-## Suggested hackathon extension
-
-Implement a dedicated `/api/voice/interpret` endpoint using the currently supported Gemini SDK/model selected by the team, and unit-test the structured response parser independently. Keep the existing `/api/orders/draft` and `/api/orders/{id}/confirm` flow as the only path that changes business records.
+To upgrade from browser Web Speech API to end-to-end native audio streaming:
+1. Add a FastAPI WebSocket endpoint (`/ws/live-voice`) using `runner.run_live()` with `GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview`.
+2. Stream 16kHz PCM microphone audio from an `AudioWorklet` in `VoiceAssistant.tsx` and play returned audio chunks directly.
