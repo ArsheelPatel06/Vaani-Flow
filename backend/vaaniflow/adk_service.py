@@ -100,6 +100,78 @@ def _normalize_transcript(raw: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def _lang_code(language: str) -> str:
+    if language.startswith("te"):
+        return "te"
+    if language.startswith("hi"):
+        return "hi"
+    return "en"
+
+
+_MESSAGES = {
+    "en": {
+        "cleared": "Cleared the current request. How can I help you next?",
+        "alerts_healthy": "All stock levels and customer credit balances look healthy.",
+        "alerts_header": "Active store alerts:\n{lines}",
+        "inventory_item": "{name} has {stock} {unit} in stock (₹{price}/{unit}).",
+        "inventory_all": "Current inventory: {summary}.",
+        "ask_pay_customer": "Which customer made this payment?",
+        "ask_pay_amount": "How much did {name} pay? (Current outstanding: ₹{due})",
+        "ask_pay_method": "Confirming ₹{amount} payment from {name}: was it Cash, UPI, or Bank transfer?",
+        "confirm_payment": "Please confirm payment: {name} paid ₹{amount} via {method}. Outstanding will drop from ₹{cur} to ₹{proj}.",
+        "ask_order_customer": "Which customer is this order for?",
+        "ask_order_product": "Which product would {name} like to order?",
+        "ask_order_qty": "How many {unit}s of {product} does {name} need? (In stock: {stock} {unit})",
+        "order_prepared": "Prepared pending order {order_id} for {customer}: {qty} {unit} of {product} totaling ₹{amount} ({mode}). Please review and confirm to update stock.",
+        "credit_exceeded": "{err}. Should I prepare this order as Cash or UPI instead?",
+        "order_rejected": "Cannot prepare order: {err}",
+        "help": "I can help with orders, customer payments, inventory stock, or alerts. Try: “Ramesh ki 2 rice bags order cheyyi” or “Ramesh paid 500 cash”.",
+    },
+    "te": {
+        "cleared": "ప్రస్తుత అభ్యర్థనను క్లియర్ చేశాను. తర్వాత ఎలా సహాయం చేయను?",
+        "alerts_healthy": "స్టాక్ మరియు కస్టమర్ క్రెడిట్ బ్యాలెన్స్‌లు అన్నీ బాగున్నాయి.",
+        "alerts_header": "ప్రస్తుత స్టోర్ అలర్ట్‌లు:\n{lines}",
+        "inventory_item": "{name} స్టాక్‌లో {stock} {unit} అందుబాటులో ఉంది (₹{price}/{unit}).",
+        "inventory_all": "ప్రస్తుత స్టాక్: {summary}.",
+        "ask_pay_customer": "ఈ పేమెంట్ ఏ కస్టమర్ చేశారు?",
+        "ask_pay_amount": "{name} ఎంత పేమెంట్ చేశారు? (ప్రస్తుత బాకీ: ₹{due})",
+        "ask_pay_method": "{name} చేసిన ₹{amount} పేమెంట్ Cash, UPI, లేదా Bank ద్వారా జరిగిందా?",
+        "confirm_payment": "దయచేసి పేమెంట్ నిర్ధారించండి: {name} ₹{amount} ({method}) చెల్లించారు. బాకీ ₹{cur} నుండి ₹{proj}కి తగ్గుతుంది.",
+        "ask_order_customer": "ఈ ఆర్డర్ ఏ కస్టమర్ కోసం?",
+        "ask_order_product": "{name} ఏ వస్తువు ఆర్డర్ చేయాలనుకుంటున్నారు?",
+        "ask_order_qty": "{name} కి {product} ఎన్ని {unit} కావాలి? (స్టాక్: {stock} {unit})",
+        "order_prepared": "{customer} కోసం ఆర్డర్ {order_id} సిద్ధమైంది: {qty} {unit} {product}, మొత్తం ₹{amount} ({mode}). స్టాక్ అప్‌డేట్ చేయడానికి నిర్ధారించండి.",
+        "credit_exceeded": "{err}. ఈ ఆర్డర్‌ను Cash లేదా UPI ద్వారా సిద్ధం చేయమంటారా?",
+        "order_rejected": "ఆర్డర్ సిద్ధం చేయలేకపోయాము: {err}",
+        "help": "ఆర్డర్లు, పేమెంట్లు, స్టాక్ లేదా అలర్ట్‌లలో నేను సహాయం చేయగలను. ఉదా: “రమేష్ కి 2 రైస్ బ్యాగ్స్ ఆర్డర్ చెయ్యి” లేదా “రమేష్ 500 క్యాష్ కట్టాడు”.",
+    },
+    "hi": {
+        "cleared": "मौजूदा अनुरोध साफ़ कर दिया है। आगे मैं आपकी क्या मदद करूँ?",
+        "alerts_healthy": "सभी स्टॉक और ग्राहक क्रेडिट बैलेंस ठीक हैं।",
+        "alerts_header": "सक्रिय स्टोर अलर्ट:\n{lines}",
+        "inventory_item": "{name} का स्टॉक {stock} {unit} उपलब्ध है (₹{price}/{unit})।",
+        "inventory_all": "वर्तमान स्टॉक: {summary}।",
+        "ask_pay_customer": "यह भुगतान किस ग्राहक ने किया है?",
+        "ask_pay_amount": "{name} ने कितने रुपये दिए? (बकाया: ₹{due})",
+        "ask_pay_method": "{name} का ₹{amount} भुगतान Cash, UPI, या Bank से हुआ?",
+        "confirm_payment": "कृपया भुगतान की पुष्टि करें: {name} ने {method} से ₹{amount} दिए। बकाया ₹{cur} से ₹{proj} हो जाएगा।",
+        "ask_order_customer": "यह ऑर्डर किस ग्राहक के लिए है?",
+        "ask_order_product": "{name} को कौन सा सामान ऑर्डर करना है?",
+        "ask_order_qty": "{name} को {product} के कितने {unit} चाहिए? (स्टॉक: {stock} {unit})",
+        "order_prepared": "{customer} के लिए ऑर्डर {order_id} तैयार है: {qty} {unit} {product}, कुल ₹{amount} ({mode})। स्टॉक अपडेट करने के लिए पुष्टि करें।",
+        "credit_exceeded": "{err}। क्या मैं यह ऑर्डर Cash या UPI से तैयार करूँ?",
+        "order_rejected": "ऑर्डर तैयार नहीं हो सका: {err}",
+        "help": "मैं ऑर्डर, भुगतान, स्टॉक और अलर्ट में मदद कर सकता हूँ। जैसे: “रमेश को 2 राइस बैग ऑर्डर करो” या “रमेश ने 500 कैश दिए”।",
+    },
+}
+
+
+def _msg(language: str, key: str, **kwargs) -> str:
+    lang = _lang_code(language)
+    template = _MESSAGES.get(lang, _MESSAGES["en"])[key]
+    return template.format(**kwargs)
+
+
 def _language_label(language: str) -> str:
     if language.startswith("te"):
         return "Telugu (or clear English if needed)"
@@ -150,7 +222,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
             "agent": root_agent.name,
             "sub_agent": "vaaniflow_orchestrator",
             "session_id": session_id,
-            "reply": "Cleared the current request. How can I help you next?",
+            "reply": _msg(language, "cleared"),
             "tool_calls": [],
             "pending_order": None,
             "pending_payment": None,
@@ -164,9 +236,9 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
         alerts = services.get_alerts()
         tool_calls.append({"name": "get_low_stock_and_credit_alerts", "result": {"count": len(alerts)}})
         reply = (
-            "All stock levels and customer credit balances look healthy."
+            _msg(language, "alerts_healthy")
             if not alerts
-            else "Active store alerts:\n" + "\n".join(f"• {a['title']}: {a['message']}" for a in alerts)
+            else _msg(language, "alerts_header", lines="\n".join(f"• {a['title']}: {a['message']}" for a in alerts))
         )
         return {
             "mode": "fallback",
@@ -211,10 +283,10 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
     if not slots and ("how many" in normalized or "stock" in normalized or "available" in normalized) and not (matched_customer and num_val):
         tool_calls.append({"name": "list_inventory", "result": {"product_count": len(products)}})
         if matched_product:
-            reply = f"{matched_product['name']} has {matched_product['stock']} {matched_product['unit']} in stock (₹{matched_product['price']:.2f}/{matched_product['unit']})."
+            reply = _msg(language, "inventory_item", name=matched_product["name"], stock=matched_product["stock"], unit=matched_product["unit"], price=f"{matched_product['price']:.2f}")
         else:
             summary = ", ".join(f"{p['name']}: {p['stock']} {p['unit']}" for p in products)
-            reply = f"Current inventory: {summary}."
+            reply = _msg(language, "inventory_all", summary=summary)
         return {
             "mode": "fallback",
             "agent": root_agent.name,
@@ -247,7 +319,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "payment_agent",
                 "session_id": session_id,
-                "reply": "Which customer made this payment?",
+                "reply": _msg(language, "ask_pay_customer"),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -262,7 +334,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "payment_agent",
                 "session_id": session_id,
-                "reply": f"How much did {slots['customer_name']} pay? (Current outstanding: ₹{due:.2f})",
+                "reply": _msg(language, "ask_pay_amount", name=slots["customer_name"], due=f"{due:.2f}"),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -275,7 +347,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "payment_agent",
                 "session_id": session_id,
-                "reply": f"Confirming ₹{slots['amount']:.2f} payment from {slots['customer_name']}: was it Cash, UPI, or Bank transfer?",
+                "reply": _msg(language, "ask_pay_method", amount=f"{slots['amount']:.2f}", name=slots["customer_name"]),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -301,9 +373,14 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
             "agent": root_agent.name,
             "sub_agent": "payment_agent",
             "session_id": session_id,
-            "reply": (
-                f"Please confirm payment: {cust['name']} paid ₹{pending_payment['amount']:.2f} via {pending_payment['method'].upper()}. "
-                f"Outstanding will drop from ₹{cust['outstanding']:.2f} to ₹{pending_payment['projected_outstanding']:.2f}."
+            "reply": _msg(
+                language,
+                "confirm_payment",
+                name=cust["name"],
+                amount=f"{pending_payment['amount']:.2f}",
+                method=pending_payment["method"].upper(),
+                cur=f"{cust['outstanding']:.2f}",
+                proj=f"{pending_payment['projected_outstanding']:.2f}",
             ),
             "tool_calls": tool_calls,
             "pending_order": None,
@@ -334,7 +411,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "order_agent",
                 "session_id": session_id,
-                "reply": "Which customer is this order for?",
+                "reply": _msg(language, "ask_order_customer"),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -347,7 +424,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "order_agent",
                 "session_id": session_id,
-                "reply": f"Which product would {slots['customer_name']} like to order?",
+                "reply": _msg(language, "ask_order_product", name=slots["customer_name"]),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -361,7 +438,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "order_agent",
                 "session_id": session_id,
-                "reply": f"How many {prod['unit']}s of {prod['name']} does {slots['customer_name']} need? (In stock: {prod['stock']} {prod['unit']})",
+                "reply": _msg(language, "ask_order_qty", unit=prod["unit"], product=prod["name"], name=slots["customer_name"], stock=prod["stock"]),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -387,10 +464,16 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "order_agent",
                 "session_id": session_id,
-                "reply": (
-                    f"Prepared pending order {draft['order_id']} for {draft['customer']}: "
-                    f"{draft['quantity']} {draft['unit']} of {draft['product']} totaling ₹{draft['amount']:.2f} ({payment_mode.upper()}). "
-                    "Please review and confirm to update stock."
+                "reply": _msg(
+                    language,
+                    "order_prepared",
+                    order_id=draft["order_id"],
+                    customer=draft["customer"],
+                    qty=draft["quantity"],
+                    unit=draft["unit"],
+                    product=draft["product"],
+                    amount=f"{draft['amount']:.2f}",
+                    mode=payment_mode.upper(),
                 ),
                 "tool_calls": tool_calls,
                 "pending_order": draft if draft.get("status") == "pending_confirmation" else None,
@@ -406,7 +489,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                     "agent": root_agent.name,
                     "sub_agent": "order_agent",
                     "session_id": session_id,
-                    "reply": f"{err_text}. Should I prepare this order as Cash or UPI instead?",
+                    "reply": _msg(language, "credit_exceeded", err=err_text),
                     "tool_calls": tool_calls,
                     "pending_order": None,
                     "pending_payment": None,
@@ -419,7 +502,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
                 "agent": root_agent.name,
                 "sub_agent": "order_agent",
                 "session_id": session_id,
-                "reply": f"Cannot prepare order: {err_text}",
+                "reply": _msg(language, "order_rejected", err=err_text),
                 "tool_calls": tool_calls,
                 "pending_order": None,
                 "pending_payment": None,
@@ -432,10 +515,7 @@ def _fallback_agent_response(session_id: str, message: str, language: str, upstr
         "agent": root_agent.name,
         "sub_agent": "vaaniflow_orchestrator",
         "session_id": session_id,
-        "reply": (
-            "I can help with orders, customer payments, inventory stock, or alerts. "
-            "Try: “Ramesh ki 2 rice bags order cheyyi” or “Ramesh paid 500 cash”."
-        ),
+        "reply": _msg(language, "help"),
         "tool_calls": tool_calls,
         "pending_order": None,
         "pending_payment": None,

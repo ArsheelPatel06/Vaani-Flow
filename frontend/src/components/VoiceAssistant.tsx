@@ -38,18 +38,100 @@ const LANGUAGES = [
   { code: "en-IN", label: "English" },
 ];
 
-const QUICK_PROMPTS = [
-  "Ramesh ki 2 rice bags order cheyyi",
-  "Ramesh paid 500 cash",
-  "How many rice bags are available?",
-  "Check low stock alerts",
-];
+const UI_STRINGS: Record<
+  string,
+  {
+    title: string;
+    subtitle: string;
+    welcome: string;
+    switched: string;
+    speak: string;
+    stop: string;
+    listening: string;
+    hearing: string;
+    thinking: string;
+    placeholder: string;
+    confirmOrder: string;
+    confirmPayment: string;
+    confirm: string;
+    cancel: string;
+    quickPrompts: string[];
+  }
+> = {
+  "en-IN": {
+    title: "Voice Assistant",
+    subtitle: "Speak or type in Telugu, Hindi, or English. The orchestrator routes to Order, Inventory, or Payment agents.",
+    welcome: "Namaste! Speak or type in Telugu, Hindi, or English. I will route to Order, Inventory, or Payment agents and confirm before saving.",
+    switched: "Language switched to English. How can I help you?",
+    speak: "Speak",
+    stop: "Stop",
+    listening: "Listening… speak now",
+    hearing: "Hearing",
+    thinking: "Thinking…",
+    placeholder: "Speak or type command…",
+    confirmOrder: "CONFIRM ORDER",
+    confirmPayment: "CONFIRM PAYMENT",
+    confirm: "Confirm",
+    cancel: "Cancel",
+    quickPrompts: [
+      "Ramesh ki 2 rice bags order cheyyi",
+      "Ramesh paid 500 cash",
+      "How many rice bags are available?",
+      "Check low stock alerts",
+    ],
+  },
+  "te-IN": {
+    title: "వాయిస్ అసిస్టెంట్",
+    subtitle: "తెలుగు, హిందీ లేదా ఇంగ్లీష్‌లో మాట్లాడండి లేదా టైప్ చేయండి.",
+    welcome: "నమస్తే! తెలుగులో మాట్లాడండి లేదా టైప్ చేయండి (ఉదా: “రమేష్ కి 2 రైస్ బ్యాగ్స్ ఆర్డర్ చెయ్యి” లేదా “రమేష్ 500 క్యాష్ కట్టాడు”). సేవ్ చేసే ముందు నేను నిర్ధారణ అడుగుతాను.",
+    switched: "భాష తెలుగులోకి మార్చబడింది. ఇప్పుడు మీరు తెలుగులో మాట్లాడవచ్చు లేదా టైప్ చేయవచ్చు.",
+    speak: "మాట్లాడండి",
+    stop: "ఆపండి",
+    listening: "వింటున్నాను… ఇప్పుడు మాట్లాడండి",
+    hearing: "వినిపిస్తోంది",
+    thinking: "ఆలోచిస్తున్నాను…",
+    placeholder: "తెలుగులో టైప్ చేయండి లేదా మాట్లాడండి…",
+    confirmOrder: "ఆర్డర్ నిర్ధారించండి",
+    confirmPayment: "పేమెంట్ నిర్ధారించండి",
+    confirm: "నిర్ధారించు",
+    cancel: "రద్దు",
+    quickPrompts: [
+      "రమేష్ కి 2 రైస్ బ్యాగ్స్ ఆర్డర్ చెయ్యి",
+      "రమేష్ 500 క్యాష్ కట్టాడు",
+      "రైస్ బ్యాగ్స్ ఎన్ని ఉన్నాయి?",
+      "లో స్టాక్ అలర్ట్స్ చూపించు",
+    ],
+  },
+  "hi-IN": {
+    title: "वॉइस असिस्टेंट",
+    subtitle: "तेलुगु, हिंदी या अंग्रेज़ी में बोलें या टाइप करें।",
+    welcome: "नमस्ते! हिंदी में बोलें या टाइप करें (जैसे: “रमेश को 2 राइस बैग ऑर्डर करो” या “रमेश ने 500 कैश दिए”)। सेव करने से पहले मैं आपसे पुष्टि करूँगा।",
+    switched: "भाषा हिंदी में बदल दी गई है। अब आप हिंदी में बोल सकते हैं या टाइप कर सकते हैं।",
+    speak: "बोलें",
+    stop: "रोकें",
+    listening: "सुन रहा हूँ… अब बोलें",
+    hearing: "सुनाई दे रहा है",
+    thinking: "सोच रहा हूँ…",
+    placeholder: "हिंदी में टाइप करें या बोलें…",
+    confirmOrder: "ऑर्डर की पुष्टि करें",
+    confirmPayment: "भुगतान की पुष्टि करें",
+    confirm: "पुष्टि करें",
+    cancel: "रद्द करें",
+    quickPrompts: [
+      "रमेश को 2 राइस बैग ऑर्डर करो",
+      "रमेश ने 500 कैश दिए",
+      "चावल के कितने बैग हैं?",
+      "कम स्टॉक अलर्ट दिखाओ",
+    ],
+  },
+};
 
 const money = (v: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(v || 0);
 
 export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssistantProps) {
   const [language, setLanguage] = useState("en-IN");
+  const ui = UI_STRINGS[language] ?? UI_STRINGS["en-IN"];
   const [input, setInput] = useState("");
   const [liveTranscript, setLiveTranscript] = useState("");
   const [listening, setListening] = useState(false);
@@ -60,7 +142,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
     {
       id: "welcome",
       role: "assistant",
-      text: "Namaste! Speak or type in Telugu, Hindi, or English. I will route to Order, Inventory, or Payment agents and confirm before saving.",
+      text: UI_STRINGS["en-IN"].welcome,
     },
   ]);
   const [pendingOrder, setPendingOrder] = useState<PendingOrderDraft | null>(null);
@@ -100,6 +182,18 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
     window.speechSynthesis.speak(utterance);
   };
 
+  const handleLanguageChange = (newLang: string) => {
+    setLanguage(newLang);
+    const nextUi = UI_STRINGS[newLang] ?? UI_STRINGS["en-IN"];
+    setTurns((prev) => {
+      if (prev.length === 1 && prev[0].id === "welcome") {
+        return [{ id: "welcome", role: "assistant", text: nextUi.welcome }];
+      }
+      return [...prev, { id: crypto.randomUUID(), role: "assistant", text: nextUi.switched }];
+    });
+    speakText(nextUi.switched, newLang);
+  };
+
   const resetChat = () => {
     setSessionId(`vf-${crypto.randomUUID().slice(0, 8)}`);
     setPendingOrder(null);
@@ -109,7 +203,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
       {
         id: "welcome",
         role: "assistant",
-        text: "Started a fresh session. Speak or type your next command.",
+        text: ui.welcome,
       },
     ]);
   };
@@ -267,18 +361,14 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
       <div className="voice-hero">
         <div>
           <span className="eyebrow light">MULTI-AGENT ADK VOICE</span>
-          <h2>{compact ? "Voice Assistant" : "Your business. Your language. Your voice."}</h2>
-          {!compact && (
-            <p>
-              Speak or type in Telugu, Hindi, or English. The orchestrator routes to Order, Inventory, or Payment agents.
-            </p>
-          )}
+          <h2>{compact ? ui.title : "Your business. Your language. Your voice."}</h2>
+          {!compact && <p>{ui.subtitle}</p>}
         </div>
         <div className="voice-toolbar">
           <select
             aria-label="Voice language"
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={(e) => handleLanguageChange(e.target.value)}
             className="lang-select"
           >
             {LANGUAGES.map((l) => (
@@ -295,7 +385,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
             title={speechSupported ? "Speak command" : "Use Chrome/Edge for voice"}
           >
             {listening ? <MicOff size={15} /> : <Mic size={15} />}
-            {listening ? "Stop" : "Speak"}
+            {listening ? ui.stop : ui.speak}
           </button>
           <button
             type="button"
@@ -314,13 +404,13 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
       {listening && (
         <div className="listening-bar">
           <span className="pulse-dot" />
-          <span>{liveTranscript ? `Hearing: “${liveTranscript}”` : "Listening… speak now"}</span>
+          <span>{liveTranscript ? `${ui.hearing}: “${liveTranscript}”` : ui.listening}</span>
         </div>
       )}
 
       {!compact && (
         <div className="quick-chips">
-          {QUICK_PROMPTS.map((q) => (
+          {ui.quickPrompts.map((q) => (
             <button key={q} type="button" className="chip-btn" onClick={() => void sendMessage(q)} disabled={loading}>
               “{q}”
             </button>
@@ -349,7 +439,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
             )}
           </div>
         ))}
-        {loading && <div className="chat-bubble assistant">Thinking…</div>}
+        {loading && <div className="chat-bubble assistant">{ui.thinking}</div>}
       </div>
 
       {latestSuggestions.length > 0 && !loading && (
@@ -365,7 +455,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
       {pendingOrder && (
         <div className="confirm-card">
           <div>
-            <span className="eyebrow">CONFIRM ORDER</span>
+            <span className="eyebrow">{ui.confirmOrder}</span>
             <h3>
               {pendingOrder.customer} · {pendingOrder.quantity} {pendingOrder.unit} {pendingOrder.product}
             </h3>
@@ -375,10 +465,10 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
           </div>
           <div className="confirm-actions">
             <button type="button" className="btn-primary" onClick={handleConfirmOrder} disabled={confirmBusy}>
-              <CheckCircle2 size={15} /> Confirm
+              <CheckCircle2 size={15} /> {ui.confirm}
             </button>
             <button type="button" className="btn-ghost" onClick={handleCancelOrder} disabled={confirmBusy}>
-              <XCircle size={15} /> Cancel
+              <XCircle size={15} /> {ui.cancel}
             </button>
           </div>
         </div>
@@ -387,7 +477,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
       {pendingPayment && (
         <div className="confirm-card payment">
           <div>
-            <span className="eyebrow">CONFIRM PAYMENT</span>
+            <span className="eyebrow">{ui.confirmPayment}</span>
             <h3>
               {pendingPayment.customer_name} · Due: {money(pendingPayment.current_outstanding)}
             </h3>
@@ -417,7 +507,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
           </div>
           <div className="confirm-actions">
             <button type="button" className="btn-primary" onClick={handleConfirmPayment} disabled={confirmBusy}>
-              <CheckCircle2 size={15} /> Confirm
+              <CheckCircle2 size={15} /> {ui.confirm}
             </button>
             <button
               type="button"
@@ -428,7 +518,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
               }}
               disabled={confirmBusy}
             >
-              <XCircle size={15} /> Cancel
+              <XCircle size={15} /> {ui.cancel}
             </button>
           </div>
         </div>
@@ -447,7 +537,7 @@ export function VoiceAssistant({ onOrderUpdated, compact = false }: VoiceAssista
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Speak or type command…"
+          placeholder={ui.placeholder}
         />
         <button type="submit" className="btn-primary" disabled={loading || !input.trim()} aria-label="Send">
           <Send size={15} />
